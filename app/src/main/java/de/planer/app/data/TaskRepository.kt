@@ -82,6 +82,21 @@ class TaskRepository(
 
     suspend fun deleteTheme(theme: WeekTheme) = themes.delete(theme)
 
+    fun observeDefinitions(themeId: Long) = themes.observeDefinitions(themeId)
+
+    /** Neue Punkte kommen ans Ende der Definitionsliste. */
+    suspend fun addDefinition(themeId: Long, text: String) = db.withTransaction {
+        themes.insertDefinition(ThemeDefinition(themeId = themeId, text = text.trim(), sortOrder = themes.nextDefinitionOrder(themeId)))
+    }
+
+    suspend fun updateDefinition(id: Long, text: String) = themes.updateDefinition(id, text.trim())
+
+    suspend fun deleteDefinition(id: Long) = themes.deleteDefinition(id)
+
+    suspend fun reorderDefinitions(ids: List<Long>) = db.withTransaction {
+        ids.forEachIndexed { index, id -> themes.setDefinitionOrder(id, index) }
+    }
+
     fun observeNotes(listId: Long) = notes.observeByList(listId)
 
     suspend fun getNote(id: Long) = notes.get(id)

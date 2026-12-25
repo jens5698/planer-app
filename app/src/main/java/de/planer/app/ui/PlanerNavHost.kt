@@ -42,7 +42,7 @@ private val tabs = listOf(
     Tab("week", "Planung", Icons.Filled.DateRange),
     Tab("lists", "Listen", Icons.AutoMirrored.Filled.List),
     Tab("calendar", "Kalender", Icons.Filled.CalendarMonth),
-    Tab("themes", "Wochenthemen", Icons.Filled.Lightbulb),
+    Tab("themes", "W-Thema", Icons.Filled.Lightbulb),
 )
 
 @Composable

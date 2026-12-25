@@ -41,6 +41,21 @@ data class ThemeWeek(
     val themeId: Long,
 )
 
+/** Ein Punkt der Definitionsliste, die ein Wochenthema genauer beschreibt. */
+@Entity(
+    tableName = "theme_definitions",
+    foreignKeys = [
+        ForeignKey(entity = WeekTheme::class, parentColumns = ["id"], childColumns = ["themeId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("themeId")],
+)
+data class ThemeDefinition(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val themeId: Long,
+    val text: String,
+    val sortOrder: Int = 0,
+)
+
 data class ThemeWithWeeks(
     @Embedded val theme: WeekTheme,
     @Relation(parentColumn = "id", entityColumn = "themeId") val weeks: List<ThemeWeek>,
@@ -122,4 +137,22 @@ interface WeekThemeDao {
 
     @Query("DELETE FROM theme_weeks WHERE startEpochDay = :startEpochDay AND themeId = :themeId")
     suspend fun deleteWeek(themeId: Long, startEpochDay: Long)
+
+    @Query("SELECT * FROM theme_definitions WHERE themeId = :themeId ORDER BY sortOrder, id")
+    fun observeDefinitions(themeId: Long): Flow<List<ThemeDefinition>>
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM theme_definitions WHERE themeId = :themeId")
+    suspend fun nextDefinitionOrder(themeId: Long): Int
+
+    @Query("UPDATE theme_definitions SET sortOrder = :sortOrder WHERE id = :id")
+    suspend fun setDefinitionOrder(id: Long, sortOrder: Int)
+
+    @Query("UPDATE theme_definitions SET text = :text WHERE id = :id")
+    suspend fun updateDefinition(id: Long, text: String)
+
+    @Insert
+    suspend fun insertDefinition(definition: ThemeDefinition)
+
+    @Query("DELETE FROM theme_definitions WHERE id = :id")
+    suspend fun deleteDefinition(id: Long)
 }

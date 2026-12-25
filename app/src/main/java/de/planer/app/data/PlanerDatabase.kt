@@ -16,6 +16,19 @@ class Converters {
     @TypeConverter fun intToRepeat(i: Int): Repeat = Repeat.entries[i]
 }
 
+/** v8: Definitionsliste je Wochenthema. SQL entspricht dem, was Room für [ThemeDefinition] erzeugt. */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `theme_definitions` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `themeId` INTEGER NOT NULL, " +
+                "`text` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`themeId`) REFERENCES `week_themes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_theme_definitions_themeId` ON `theme_definitions` (`themeId`)")
+    }
+}
+
 /**
  * v7: Zeiträume in eigener Tabelle, Reihenfolge der Themen. Hatten in v6 mehrere Themen
  * dieselbe Woche, behält sie das zuerst angelegte; die übrigen bleiben ohne Zeitraum erhalten.
@@ -94,8 +107,8 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 }
 
 @Database(
-    entities = [TaskList::class, Task::class, ChecklistItem::class, Tag::class, TaskTagCrossRef::class, ListNote::class, WeekTheme::class, ThemeWeek::class],
-    version = 7,
+    entities = [TaskList::class, Task::class, ChecklistItem::class, Tag::class, TaskTagCrossRef::class, ListNote::class, WeekTheme::class, ThemeWeek::class, ThemeDefinition::class],
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -110,7 +123,7 @@ abstract class PlanerDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): PlanerDatabase =
             Room.databaseBuilder(context, PlanerDatabase::class.java, "planer.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
     }
 }

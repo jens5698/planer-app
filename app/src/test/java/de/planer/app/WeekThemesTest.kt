@@ -74,6 +74,7 @@ class WeekThemesTest {
         themes()
         db.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath("planer.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("DROP TABLE theme_definitions")
             it.execSQL("DROP TABLE theme_weeks")
             it.execSQL("DROP TABLE week_themes")
             it.execSQL("CREATE TABLE `week_themes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `startEpochDay` INTEGER NOT NULL)")
@@ -142,6 +143,29 @@ class WeekThemesTest {
         compose.onNodeWithText(label).performClick()
         waitForText("schon mit dem Thema „Garten“ belegt")
         compose.onNodeWithText("Zuordnen").assertIsNotEnabled()
+    }
+
+    @Test fun definitionsBelongToThemeAndKeepOrder() {
+        fun texts(id: Long) = runBlocking { repository.observeDefinitions(id).first() }
+        runBlocking {
+            repository.addTheme("Garten", null)
+            repository.addTheme("Ordnung", null)
+        }
+        val (garden, order) = themes().map { it.theme }
+        runBlocking {
+            repository.addDefinition(garden.id, "Beete")
+            repository.addDefinition(order.id, "Keller")
+            repository.addDefinition(order.id, " Schreibtisch ")
+            repository.reorderDefinitions(texts(order.id).map { it.id }.reversed())
+            repository.updateDefinition(texts(order.id).last().id, "Dachboden")
+        }
+        assertEquals(listOf("Schreibtisch", "Dachboden"), texts(order.id).map { it.text })
+        compose.setContent { ThemeDetailScreen(repository, order.id, onBack = {}) }
+        listOf("Definition", "Schreibtisch", "Dachboden", "Punkt hinzufügen", "Vergangen").forEach(::waitForText)
+        assertEquals(0, compose.onAllNodesWithText("Beete").fetchSemanticsNodes().size)
+        runBlocking { repository.deleteTheme(order) }
+        assertEquals(0, texts(order.id).size)
+        assertEquals(1, texts(garden.id).size)
     }
 
     @Test fun dragMovesItemAcrossSeveralRows() {

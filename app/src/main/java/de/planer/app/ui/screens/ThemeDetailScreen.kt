@@ -1,15 +1,21 @@
 package de.planer.app.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
@@ -33,22 +39,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.planer.app.data.TaskRepository
+import de.planer.app.data.ThemeDefinition
 import de.planer.app.data.themeAt
 import de.planer.app.data.themeWeekStart
 import de.planer.app.data.upcomingSaturdays
+import de.planer.app.ui.components.ReorderableLists
 import de.planer.app.ui.components.SectionCard
 import de.planer.app.ui.components.ThemeWeekPicker
 import de.planer.app.ui.components.themeRange
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Ein Wochenthema mit allen Zeiträumen (aktuell, künftig, vergangen); hier werden sie zugeordnet und entfernt. */
+/** Ein Wochenthema mit Definitionsliste und allen Zeiträumen (aktuell, künftig, vergangen). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemeDetailScreen(repository: TaskRepository, themeId: Long, onBack: () -> Unit) {
@@ -57,6 +66,10 @@ fun ThemeDetailScreen(repository: TaskRepository, themeId: Long, onBack: () -> U
     val item = themes.firstOrNull { it.theme.id == themeId }
     val today = LocalDate.now()
     val thisWeek = themeWeekStart(today)
+
+    val definitions by remember(themeId) { repository.observeDefinitions(themeId) }.collectAsState(initial = emptyList())
+    // null = kein Dialog, id 0 = neuer Punkt.
+    var editing by remember { mutableStateOf<ThemeDefinition?>(null) }
 
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -95,6 +108,36 @@ fun ThemeDetailScreen(repository: TaskRepository, themeId: Long, onBack: () -> U
             "Vergangen" to starts.filter { it.isBefore(thisWeek) }.reversed(),
         )
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            item(key = "Definition") {
+                SectionCard("Definition", definitions.size, collapsed = false, onToggle = {}) {
+                    ReorderableLists(
+                        lists = definitions,
+                        idOf = { it.id },
+                        onReorder = { ids -> scope.launch { repository.reorderDefinitions(ids) } },
+                    ) { definition, handle ->
+                        ListItem(
+                            headlineContent = { Text(definition.text) },
+                            trailingContent = {
+                                Box(handle.size(48.dp), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.DragHandle, contentDescription = "Zum Verschieben ziehen", tint = MaterialTheme.colorScheme.outline)
+                                }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable { editing = definition },
+                        )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable { editing = ThemeDefinition(themeId = themeId, text = "") }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Text("Punkt hinzufügen", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
             sections.forEach { (title, weeks) ->
                 // "Vergangen" steht immer da, auch wenn es noch nichts zu zeigen gibt.
                 if (weeks.isEmpty() && title != "Vergangen") return@forEach
@@ -151,6 +194,43 @@ fun ThemeDetailScreen(repository: TaskRepository, themeId: Long, onBack: () -> U
         )
     }
 
+    editing?.let { definition ->
+        var text by remember(definition) { mutableStateOf(definition.text) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(if (definition.id == 0L) "Neuer Punkt" else "Punkt bearbeiten") },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Beschreibung") },
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = text.isNotBlank(), onClick = {
+                    editing = null
+                    scope.launch {
+                        if (definition.id == 0L) repository.addDefinition(themeId, text)
+                        else repository.updateDefinition(definition.id, text)
+                    }
+                }) { Text("Speichern") }
+            },
+            dismissButton = {
+                Row {
+                    if (definition.id != 0L) {
+                        TextButton(onClick = {
+                            editing = null
+                            scope.launch { repository.deleteDefinition(definition.id) }
+                        }) { Text("Löschen", color = MaterialTheme.colorScheme.error) }
+                    }
+                    TextButton(onClick = { editing = null }) { Text("Abbrechen") }
+                }
+            },
+        )
+    }
+
     if (renaming) {
         var title by remember { mutableStateOf(item.theme.title) }
         AlertDialog(
@@ -188,7 +268,7 @@ fun ThemeDetailScreen(repository: TaskRepository, themeId: Long, onBack: () -> U
     if (deleting) {
         ConfirmDialog(
             title = "Thema löschen?",
-            text = "„${item.theme.title}“ wird mit allen Zeiträumen gelöscht, auch den vergangenen.",
+            text = "„${item.theme.title}“ wird mit Definitionsliste und allen Zeiträumen gelöscht, auch den vergangenen.",
             confirm = "Löschen",
             onDismiss = { deleting = false },
             onConfirm = { deleting = false; scope.launch { repository.deleteTheme(item.theme); onBack() } },
