@@ -16,6 +16,16 @@ class Converters {
     @TypeConverter fun intToRepeat(i: Int): Repeat = Repeat.entries[i]
 }
 
+/** v6: Wochenthemen. SQL entspricht dem, was Room für [WeekTheme] erzeugt. */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `week_themes` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `startEpochDay` INTEGER NOT NULL)",
+        )
+    }
+}
+
 /** v5: Wochentage, Monatstag und Monat für Serien. */
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -54,8 +64,8 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 }
 
 @Database(
-    entities = [TaskList::class, Task::class, ChecklistItem::class, Tag::class, TaskTagCrossRef::class, ListNote::class],
-    version = 5,
+    entities = [TaskList::class, Task::class, ChecklistItem::class, Tag::class, TaskTagCrossRef::class, ListNote::class, WeekTheme::class],
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -65,11 +75,12 @@ abstract class PlanerDatabase : RoomDatabase() {
     abstract fun checklistDao(): ChecklistDao
     abstract fun tagDao(): TagDao
     abstract fun listNoteDao(): ListNoteDao
+    abstract fun weekThemeDao(): WeekThemeDao
 
     companion object {
         fun create(context: Context): PlanerDatabase =
             Room.databaseBuilder(context, PlanerDatabase::class.java, "planer.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

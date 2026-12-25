@@ -39,6 +39,8 @@ import de.planer.app.data.Repeat
 import de.planer.app.data.TaskRepository
 import de.planer.app.data.next
 import de.planer.app.data.rule
+import de.planer.app.data.themesIn
+import de.planer.app.ui.components.ThemeCard
 import java.time.ZoneId
 import de.planer.app.data.TaskWithDetails
 import de.planer.app.ui.components.dayTitle
@@ -127,9 +129,12 @@ fun AgendaScreen(
     val events by produceState(emptyList<CalendarEvent>(), calendarEnabled, today, shownDays) {
         value = calendar.events(today, end)
     }
+    val allThemes by remember { repository.observeThemes() }.collectAsState(initial = emptyList())
+    val shownThemes = themesIn(allThemes, today, end)
     TaskListContent(
         repository = repository,
         sections = buildAgenda(today, shownDays, tasks, events),
+        header = if (shownThemes.isEmpty()) null else { { ThemeCard(shownThemes) } },
         targetListId = { repository.observeLists().first().first().id },
         defaultDue = today,
         onOpenTask = onOpenTask,

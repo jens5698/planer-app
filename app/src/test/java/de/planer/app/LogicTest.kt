@@ -226,4 +226,28 @@ class NoteTest {
         assertEquals(LocalDate.of(2027, 2, 28), r.next(LocalDate.of(2026, 2, 28)))
         assertEquals(LocalDate.of(2028, 2, 29), r.next(LocalDate.of(2027, 2, 28)))
     }
+
+    @Test fun themeWeekRunsSaturdayToFriday() {
+        // 25.12.2026 ist ein Freitag, gehört also zur Woche ab Sa., 19.12.
+        assertEquals(LocalDate.of(2026, 12, 19), de.planer.app.data.themeWeekStart(LocalDate.of(2026, 12, 25)))
+        assertEquals(LocalDate.of(2026, 12, 26), de.planer.app.data.themeWeekStart(LocalDate.of(2026, 12, 26)))
+        val t = de.planer.app.data.WeekTheme(title = "Ordnung", startEpochDay = LocalDate.of(2026, 12, 26).toEpochDay())
+        assertEquals(LocalDate.of(2027, 1, 1), t.end)
+        assertEquals(DayOfWeek.FRIDAY, t.end.dayOfWeek)
+        assertTrue(t.isActiveOn(LocalDate.of(2027, 1, 1)))
+        assertFalse(t.isActiveOn(LocalDate.of(2027, 1, 2)))
+        assertFalse(t.isActiveOn(LocalDate.of(2026, 12, 25)))
+    }
+
+    @Test fun themesInPicksEveryWeekOfRange() {
+        val a = de.planer.app.data.WeekTheme(id = 1, title = "A", startEpochDay = LocalDate.of(2026, 12, 19).toEpochDay())
+        val b = de.planer.app.data.WeekTheme(id = 2, title = "B", startEpochDay = LocalDate.of(2026, 12, 26).toEpochDay())
+        val c = de.planer.app.data.WeekTheme(id = 3, title = "C", startEpochDay = LocalDate.of(2027, 1, 9).toEpochDay())
+        val fri = LocalDate.of(2026, 12, 25)
+        assertEquals(listOf("A"), de.planer.app.data.themesIn(listOf(c, b, a), fri, fri.plusDays(1)).map { it.title })
+        assertEquals(listOf("A", "B"), de.planer.app.data.themesIn(listOf(c, b, a), fri, fri.plusDays(7)).map { it.title })
+        val sats = de.planer.app.data.upcomingSaturdays(fri, 3)
+        assertEquals(LocalDate.of(2026, 12, 19), sats.first())
+        assertTrue(sats.all { it.dayOfWeek == DayOfWeek.SATURDAY })
+    }
 }

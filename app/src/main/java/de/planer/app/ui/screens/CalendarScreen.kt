@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import de.planer.app.calendar.CalendarEvent
 import de.planer.app.calendar.CalendarRepository
 import de.planer.app.data.TaskRepository
+import de.planer.app.data.themesIn
+import de.planer.app.ui.components.ThemeCard
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.Instant
@@ -84,8 +86,11 @@ fun CalendarScreen(repository: TaskRepository, calendar: CalendarRepository, onO
     }
     val dayEvents = rangeEvents.filter { it.occursOn(selected) }
 
+    val allThemes by remember { repository.observeThemes() }.collectAsState(initial = emptyList())
+    val dayThemes = themesIn(allThemes, selected, selected.plusDays(1))
     TaskListContent(
         repository = repository,
+        header = if (dayThemes.isEmpty()) null else { { ThemeCard(dayThemes) } },
         sections = listOf(AgendaSection("day", de.planer.app.ui.components.dayTitle(selected), dayTasks, dayEvents, previews = previews[selected].orEmpty())),
         targetListId = { repository.observeLists().first().first().id },
         defaultDue = selected,

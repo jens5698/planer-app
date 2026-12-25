@@ -16,6 +16,7 @@ class TaskRepository(
     private val checklist = db.checklistDao()
     private val tags = db.tagDao()
     private val notes = db.listNoteDao()
+    private val themes = db.weekThemeDao()
 
     fun observeLists(): Flow<List<TaskList>> = lists.observeAll()
     fun observeTags(): Flow<List<Tag>> = tags.observeAll()
@@ -48,6 +49,17 @@ class TaskRepository(
 
     fun observeCompletedSince(since: LocalDate, zone: ZoneId = ZoneId.systemDefault()) =
         tasks.observeCompletedSince(since.atStartOfDay(zone).toInstant().toEpochMilli())
+
+    fun observeThemes(): Flow<List<WeekTheme>> = themes.observeAll()
+
+    /** Legt das Thema an oder ändert es; der Anfang wird immer auf einen Samstag gelegt. */
+    suspend fun saveTheme(theme: WeekTheme) {
+        val clean = theme.copy(title = theme.title.trim(), startEpochDay = themeWeekStart(theme.start).toEpochDay())
+        if (clean.title.isEmpty()) return
+        if (clean.id == 0L) themes.insert(clean) else themes.update(clean)
+    }
+
+    suspend fun deleteTheme(theme: WeekTheme) = themes.delete(theme)
 
     fun observeNotes(listId: Long) = notes.observeByList(listId)
 

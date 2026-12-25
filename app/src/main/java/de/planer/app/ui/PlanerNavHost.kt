@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -31,6 +32,7 @@ import de.planer.app.ui.screens.NoteEditScreen
 import de.planer.app.ui.screens.SearchScreen
 import de.planer.app.ui.screens.TaskDetailScreen
 import de.planer.app.ui.screens.AgendaScreen
+import de.planer.app.ui.screens.WeekThemesScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -39,6 +41,7 @@ private val tabs = listOf(
     Tab("week", "Planung", Icons.Filled.DateRange),
     Tab("lists", "Listen", Icons.AutoMirrored.Filled.List),
     Tab("calendar", "Kalender", Icons.Filled.CalendarMonth),
+    Tab("themes", "Wochenthemen", Icons.Filled.Lightbulb),
 )
 
 @Composable
@@ -89,6 +92,7 @@ fun PlanerNavHost(repository: TaskRepository, calendar: CalendarRepository) {
             }
             composable("completed") { CompletedScreen(repository, openTask, onBack = { nav.popBackStack() }) }
             composable("calendar") { CalendarScreen(repository, calendar, openTask) }
+            composable("themes") { WeekThemesScreen(repository) }
             composable("search") { SearchScreen(repository, openTask, onBack = { nav.popBackStack() }) }
             composable("list/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 val listId = it.arguments!!.getLong("id")
