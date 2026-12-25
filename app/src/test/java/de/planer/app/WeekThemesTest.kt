@@ -10,16 +10,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import de.planer.app.data.PlanerDatabase
 import de.planer.app.data.TaskRepository
@@ -102,7 +104,8 @@ class WeekThemesTest {
     @Test fun themeCanBeCreatedWithoutDate() {
         compose.setContent { WeekThemesScreen(repository, onOpenTheme = {}) }
         compose.onNodeWithContentDescription("Thema hinzufügen").performClick()
-        compose.onNode(hasText("Thema") and androidx.compose.ui.test.hasSetTextAction()).performTextInput("Ordnung")
+        // Text direkt setzen: Ein fokussiertes Textfeld im Dialog kommt unter Robolectric nicht zur Ruhe.
+        compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Ordnung")) }
         compose.onNodeWithText("Speichern").performClick()
         waitForText("nicht zugeordnet")
         assertEquals(0, themes().single().weeks.size)
@@ -117,7 +120,7 @@ class WeekThemesTest {
         compose.setContent { ThemeDetailScreen(repository, id, onBack = {}) }
         waitForText("Vergangen")
         waitForText(themeRange(thisWeek.minusWeeks(2)))
-        compose.onNodeWithText("Zeitraum").performClick()
+        compose.onNodeWithText("Zeitraum", useUnmergedTree = true).performClick()
         compose.onNodeWithContentDescription("Anfangstag wählen", useUnmergedTree = true).performClick()
         val label = thisWeek.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", java.util.Locale.GERMAN))
         compose.onNodeWithText(label).performClick()
