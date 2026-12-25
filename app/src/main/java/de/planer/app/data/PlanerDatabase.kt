@@ -16,7 +16,37 @@ class Converters {
     @TypeConverter fun intToRepeat(i: Int): Repeat = Repeat.entries[i]
 }
 
-/** v6: Wochenthemen. SQL entspricht dem, was Room für [WeekTheme] erzeugt. */
+/**
+ * v7: Zeiträume in eigener Tabelle, Reihenfolge der Themen. Hatten in v6 mehrere Themen
+ * dieselbe Woche, behält sie das zuerst angelegte; die übrigen bleiben ohne Zeitraum erhalten.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `week_themes` RENAME TO `week_themes_old`")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `week_themes` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "INSERT INTO `week_themes` (`id`, `title`, `sortOrder`) SELECT a.`id`, a.`title`, " +
+                "(SELECT COUNT(*) FROM `week_themes_old` b WHERE b.`startEpochDay` < a.`startEpochDay` " +
+                "OR (b.`startEpochDay` = a.`startEpochDay` AND b.`id` < a.`id`)) FROM `week_themes_old` a",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `theme_weeks` (" +
+                "`startEpochDay` INTEGER NOT NULL, `themeId` INTEGER NOT NULL, PRIMARY KEY(`startEpochDay`), " +
+                "FOREIGN KEY(`themeId`) REFERENCES `week_themes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_theme_weeks_themeId` ON `theme_weeks` (`themeId`)")
+        db.execSQL(
+            "INSERT INTO `theme_weeks` (`startEpochDay`, `themeId`) " +
+                "SELECT `startEpochDay`, MIN(`id`) FROM `week_themes_old` GROUP BY `startEpochDay`",
+        )
+        db.execSQL("DROP TABLE `week_themes_old`")
+    }
+}
+
+/** v6: Wochenthemen. */
 val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -64,8 +94,8 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 }
 
 @Database(
-    entities = [TaskList::class, Task::class, ChecklistItem::class, Tag::class, TaskTagCrossRef::class, ListNote::class, WeekTheme::class],
-    version = 6,
+    entities = [TaskList::class, Task::class, ChecklistItem::class, Tag::class, TaskTagCrossRef::class, ListNote::class, WeekTheme::class, ThemeWeek::class],
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -80,7 +110,7 @@ abstract class PlanerDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): PlanerDatabase =
             Room.databaseBuilder(context, PlanerDatabase::class.java, "planer.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
     }
 }

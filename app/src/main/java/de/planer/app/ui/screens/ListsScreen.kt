@@ -104,6 +104,7 @@ fun ListsScreen(repository: TaskRepository, onOpenList: (Long) -> Unit, onSearch
                 SectionCard("Listen", lists.size, collapsed = false, onToggle = {}) {
                     ReorderableLists(
                         lists = lists,
+                        idOf = { it.id },
                         onReorder = { ids -> scope.launch { repository.reorderLists(ids) } },
                     ) { list, handle ->
                         ListItem(

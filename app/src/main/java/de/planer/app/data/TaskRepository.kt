@@ -50,13 +50,34 @@ class TaskRepository(
     fun observeCompletedSince(since: LocalDate, zone: ZoneId = ZoneId.systemDefault()) =
         tasks.observeCompletedSince(since.atStartOfDay(zone).toInstant().toEpochMilli())
 
-    fun observeThemes(): Flow<List<WeekTheme>> = themes.observeAll()
+    fun observeThemes(): Flow<List<ThemeWithWeeks>> = themes.observeAll()
 
-    /** Legt das Thema an oder ändert es; der Anfang wird immer auf einen Samstag gelegt. */
-    suspend fun saveTheme(theme: WeekTheme) {
-        val clean = theme.copy(title = theme.title.trim(), startEpochDay = themeWeekStart(theme.start).toEpochDay())
-        if (clean.title.isEmpty()) return
-        if (clean.id == 0L) themes.insert(clean) else themes.update(clean)
+    /**
+     * Legt ein Thema am Ende der Liste an, auf Wunsch gleich mit der Woche ab [start].
+     * Gibt false zurück und legt nichts an, wenn die Woche schon vergeben ist.
+     */
+    suspend fun addTheme(title: String, start: LocalDate?): Boolean = db.withTransaction {
+        if (start != null && themes.countAt(themeWeekStart(start).toEpochDay()) > 0) return@withTransaction false
+        val id = themes.insert(WeekTheme(title = title.trim(), sortOrder = themes.nextSortOrder()))
+        if (start != null) themes.insertWeek(ThemeWeek(themeWeekStart(start).toEpochDay(), id))
+        true
+    }
+
+    /** Ordnet die Woche ab [start] zu; false, wenn sie schon vergeben ist. */
+    suspend fun addThemeWeek(themeId: Long, start: LocalDate): Boolean = db.withTransaction {
+        val day = themeWeekStart(start).toEpochDay()
+        if (themes.countAt(day) > 0) return@withTransaction false
+        themes.insertWeek(ThemeWeek(day, themeId))
+        true
+    }
+
+    suspend fun removeThemeWeek(themeId: Long, start: LocalDate) = themes.deleteWeek(themeId, start.toEpochDay())
+
+    suspend fun renameTheme(id: Long, title: String) = themes.rename(id, title.trim())
+
+    /** Speichert die Reihenfolge der Themen so, wie sie in [ids] stehen. */
+    suspend fun reorderThemes(ids: List<Long>) = db.withTransaction {
+        ids.forEachIndexed { index, id -> themes.setSortOrder(id, index) }
     }
 
     suspend fun deleteTheme(theme: WeekTheme) = themes.delete(theme)

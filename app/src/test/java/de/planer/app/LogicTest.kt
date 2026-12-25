@@ -3,8 +3,18 @@ package de.planer.app
 import de.planer.app.calendar.CalendarEvent
 import de.planer.app.data.Priority
 import de.planer.app.data.Repeat
+import de.planer.app.data.ThemeStatus
+import de.planer.app.data.ThemeWeek
+import de.planer.app.data.ThemeWithWeeks
+import de.planer.app.data.WeekTheme
 import de.planer.app.data.next
 import de.planer.app.data.occurrences
+import de.planer.app.data.themeAt
+import de.planer.app.data.themeEnd
+import de.planer.app.data.themeStatus
+import de.planer.app.data.themeWeekStart
+import de.planer.app.data.themesIn
+import de.planer.app.data.upcomingSaturdays
 import de.planer.app.ui.components.parseQuickAdd
 import de.planer.app.ui.screens.visibleDays
 import de.planer.app.ui.components.swapped
@@ -227,27 +237,49 @@ class NoteTest {
         assertEquals(LocalDate.of(2028, 2, 29), r.next(LocalDate.of(2027, 2, 28)))
     }
 
+    private fun theme(id: Long, title: String, vararg starts: LocalDate) =
+        ThemeWithWeeks(WeekTheme(id, title), starts.map { ThemeWeek(it.toEpochDay(), id) })
+
     @Test fun themeWeekRunsSaturdayToFriday() {
         // 25.12.2026 ist ein Freitag, gehört also zur Woche ab Sa., 19.12.
-        assertEquals(LocalDate.of(2026, 12, 19), de.planer.app.data.themeWeekStart(LocalDate.of(2026, 12, 25)))
-        assertEquals(LocalDate.of(2026, 12, 26), de.planer.app.data.themeWeekStart(LocalDate.of(2026, 12, 26)))
-        val t = de.planer.app.data.WeekTheme(title = "Ordnung", startEpochDay = LocalDate.of(2026, 12, 26).toEpochDay())
-        assertEquals(LocalDate.of(2027, 1, 1), t.end)
-        assertEquals(DayOfWeek.FRIDAY, t.end.dayOfWeek)
-        assertTrue(t.isActiveOn(LocalDate.of(2027, 1, 1)))
-        assertFalse(t.isActiveOn(LocalDate.of(2027, 1, 2)))
-        assertFalse(t.isActiveOn(LocalDate.of(2026, 12, 25)))
+        assertEquals(LocalDate.of(2026, 12, 19), themeWeekStart(LocalDate.of(2026, 12, 25)))
+        assertEquals(LocalDate.of(2026, 12, 26), themeWeekStart(LocalDate.of(2026, 12, 26)))
+        assertEquals(LocalDate.of(2027, 1, 1), themeEnd(LocalDate.of(2026, 12, 26)))
+        val sats = upcomingSaturdays(LocalDate.of(2026, 12, 25), 3)
+        assertEquals(LocalDate.of(2026, 12, 19), sats.first())
+        assertTrue(sats.all { it.dayOfWeek == DayOfWeek.SATURDAY })
     }
 
     @Test fun themesInPicksEveryWeekOfRange() {
-        val a = de.planer.app.data.WeekTheme(id = 1, title = "A", startEpochDay = LocalDate.of(2026, 12, 19).toEpochDay())
-        val b = de.planer.app.data.WeekTheme(id = 2, title = "B", startEpochDay = LocalDate.of(2026, 12, 26).toEpochDay())
-        val c = de.planer.app.data.WeekTheme(id = 3, title = "C", startEpochDay = LocalDate.of(2027, 1, 9).toEpochDay())
         val fri = LocalDate.of(2026, 12, 25)
-        assertEquals(listOf("A"), de.planer.app.data.themesIn(listOf(c, b, a), fri, fri.plusDays(1)).map { it.title })
-        assertEquals(listOf("A", "B"), de.planer.app.data.themesIn(listOf(c, b, a), fri, fri.plusDays(7)).map { it.title })
-        val sats = de.planer.app.data.upcomingSaturdays(fri, 3)
-        assertEquals(LocalDate.of(2026, 12, 19), sats.first())
-        assertTrue(sats.all { it.dayOfWeek == DayOfWeek.SATURDAY })
+        val themes = listOf(
+            theme(1, "B", LocalDate.of(2026, 12, 26)),
+            theme(2, "A", LocalDate.of(2027, 1, 2), LocalDate.of(2026, 12, 19)),
+            theme(3, "Ohne"),
+        )
+        assertEquals(listOf("A"), themesIn(themes, fri, fri.plusDays(1)).map { it.title })
+        assertEquals(listOf("A", "B"), themesIn(themes, fri, fri.plusDays(8)).map { it.title })
+        assertEquals(listOf("A", "B", "A"), themesIn(themes, fri, fri.plusDays(9)).map { it.title })
+    }
+
+    @Test fun themeStatusPrefersCurrentThenPlannedThenPast() {
+        val fri = LocalDate.of(2026, 12, 25)
+        val past = LocalDate.of(2026, 12, 12)
+        val now = LocalDate.of(2026, 12, 19)
+        val next = LocalDate.of(2026, 12, 26)
+        val later = LocalDate.of(2027, 1, 9)
+        assertEquals(ThemeStatus.Unassigned, themeStatus(emptyList(), fri))
+        assertEquals(ThemeStatus.Past, themeStatus(listOf(past), fri))
+        assertEquals(ThemeStatus.Planned(next, 1), themeStatus(listOf(later, past, next), fri))
+        assertEquals(ThemeStatus.Current, themeStatus(listOf(later, now, past), fri))
+        // Am Samstag wechselt die Woche.
+        assertEquals(ThemeStatus.Past, themeStatus(listOf(now), next))
+    }
+
+    @Test fun themeAtFindsOwnerOfWeek() {
+        val sat = LocalDate.of(2026, 12, 26)
+        val themes = listOf(theme(1, "A", sat), theme(2, "B"))
+        assertEquals("A", themeAt(themes, sat)?.title)
+        assertEquals(null, themeAt(themes, sat.plusWeeks(1)))
     }
 }

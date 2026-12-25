@@ -31,6 +31,7 @@ import de.planer.app.ui.screens.ListsScreen
 import de.planer.app.ui.screens.NoteEditScreen
 import de.planer.app.ui.screens.SearchScreen
 import de.planer.app.ui.screens.TaskDetailScreen
+import de.planer.app.ui.screens.ThemeDetailScreen
 import de.planer.app.ui.screens.AgendaScreen
 import de.planer.app.ui.screens.WeekThemesScreen
 
@@ -92,7 +93,10 @@ fun PlanerNavHost(repository: TaskRepository, calendar: CalendarRepository) {
             }
             composable("completed") { CompletedScreen(repository, openTask, onBack = { nav.popBackStack() }) }
             composable("calendar") { CalendarScreen(repository, calendar, openTask) }
-            composable("themes") { WeekThemesScreen(repository) }
+            composable("themes") { WeekThemesScreen(repository, onOpenTheme = { nav.navigate("theme/$it") }) }
+            composable("theme/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                ThemeDetailScreen(repository, it.arguments!!.getLong("id"), onBack = { nav.popBackStack() })
+            }
             composable("search") { SearchScreen(repository, openTask, onBack = { nav.popBackStack() }) }
             composable("list/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 val listId = it.arguments!!.getLong("id")
