@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -19,9 +18,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import de.planer.app.data.PlanerDatabase
 import de.planer.app.data.TaskRepository
@@ -29,6 +27,7 @@ import de.planer.app.data.themeWeekStart
 import de.planer.app.reminder.ReminderScheduler
 import de.planer.app.ui.components.ReorderableLists
 import de.planer.app.ui.components.themeRange
+import de.planer.app.ui.screens.NewThemeForm
 import de.planer.app.ui.screens.ThemeDetailScreen
 import de.planer.app.ui.screens.WeekThemesScreen
 import kotlinx.coroutines.flow.first
@@ -101,14 +100,31 @@ class WeekThemesTest {
         assertTrue(repository.addTheme("D", thisWeek.plusWeeks(1)))
     }
 
-    @Test fun themeCanBeCreatedWithoutDate() {
-        compose.setContent { WeekThemesScreen(repository, onOpenTheme = {}) }
-        compose.onNodeWithContentDescription("Thema hinzufügen").performClick()
-        // Text direkt setzen: Ein fokussiertes Textfeld im Dialog kommt unter Robolectric nicht zur Ruhe.
-        compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Ordnung")) }
-        compose.onNodeWithText("Speichern").performClick()
-        waitForText("nicht zugeordnet")
-        assertEquals(0, themes().single().weeks.size)
+    // Ohne Dialog, weil ein Textfeld im AlertDialog unter Robolectric nicht zur Ruhe kommt.
+    @Test fun newThemeStartsWithoutDate() {
+        var title by mutableStateOf("")
+        var start by mutableStateOf<LocalDate?>(null)
+        compose.setContent { NewThemeForm(emptyList(), LocalDate.now(), title, { title = it }, start, { start = it }) }
+        compose.onNodeWithText("Ohne Zeitraum").assertExists()
+        compose.onNode(hasSetTextAction()).performTextInput("Ordnung")
+        compose.waitForIdle()
+        assertEquals("Ordnung", title)
+        assertEquals(null, start)
+    }
+
+    @Test fun listShowsStatusOfEveryTheme() {
+        runBlocking {
+            repository.addTheme("Ohne", null)
+            repository.addTheme("Jetzt", thisWeek)
+            repository.addTheme("Alt", thisWeek.minusWeeks(1))
+            repository.addTheme("Bald", thisWeek.plusWeeks(1))
+        }
+        var opened = 0L
+        compose.setContent { WeekThemesScreen(repository, onOpenTheme = { opened = it }) }
+        listOf("nicht zugeordnet", "aktuell", "vergangen", themeRange(thisWeek.plusWeeks(1))).forEach(::waitForText)
+        compose.onNodeWithText("Alt").performClick()
+        compose.waitForIdle()
+        assertEquals(themes().first { it.theme.title == "Alt" }.theme.id, opened)
     }
 
     @Test fun takenWeekShowsErrorAndPastWeeksAreListed() {
@@ -142,5 +158,11 @@ class WeekThemesTest {
         }
         compose.waitForIdle()
         assertEquals(listOf(2L, 3L, 1L), items)
+    }
+
+    @Test fun controlExistingListDialog() {
+        compose.setContent { de.planer.app.ui.screens.ListsScreen(repository, {}, {}, {}) }
+        compose.onNodeWithContentDescription("Liste anlegen").performClick()
+        compose.onNode(hasSetTextAction()).assertExists()
     }
 }

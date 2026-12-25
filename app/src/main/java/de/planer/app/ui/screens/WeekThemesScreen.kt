@@ -166,17 +166,7 @@ private fun NewThemeDialog(
         onDismissRequest = onDismiss,
         title = { Text("Neues Wochenthema") },
         text = {
-            Column {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Thema") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(16.dp))
-                ThemeWeekPicker(themes, start, onSelect = { startEpochDay = it?.toEpochDay() }, today = today, optional = true)
-            }
+            NewThemeForm(themes, today, title, onTitle = { title = it }, start, onStart = { startEpochDay = it?.toEpochDay() })
         },
         confirmButton = {
             TextButton(
@@ -187,4 +177,26 @@ private fun NewThemeDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
+}
+
+@Composable
+internal fun NewThemeForm(
+    themes: List<ThemeWithWeeks>,
+    today: LocalDate,
+    title: String,
+    onTitle: (String) -> Unit,
+    start: LocalDate?,
+    onStart: (LocalDate?) -> Unit,
+) {
+    Column {
+        OutlinedTextField(
+            value = title,
+            onValueChange = onTitle,
+            label = { Text("Thema") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(16.dp))
+        ThemeWeekPicker(themes, start, onSelect = onStart, today = today, optional = true)
+    }
 }
