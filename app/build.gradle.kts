@@ -46,6 +46,11 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Im CI-Protokoll soll stehen, woran ein Test gescheitert ist.
+        unitTests.all {
+            it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            it.maxHeapSize = "2g"
+        }
     }
 }
 
