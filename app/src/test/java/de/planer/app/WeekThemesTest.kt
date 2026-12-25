@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -166,6 +167,44 @@ class WeekThemesTest {
         runBlocking { repository.deleteTheme(order) }
         assertEquals(0, texts(order.id).size)
         assertEquals(1, texts(garden.id).size)
+    }
+
+    private fun showThreeThemes(onOpen: (Long) -> Unit = {}) {
+        runBlocking { listOf("A-Thema", "B-Thema", "C-Thema").forEach { repository.addTheme(it, null) } }
+        compose.setContent { WeekThemesScreen(repository, onOpenTheme = onOpen) }
+        waitForText("C-Thema")
+    }
+
+    private fun waitForOrder(vararg titles: String) {
+        val end = System.currentTimeMillis() + 5_000
+        while (themes().map { it.theme.title } != titles.toList() && System.currentTimeMillis() < end) {
+            compose.waitForIdle()
+            Thread.sleep(20)
+        }
+        assertEquals(titles.toList(), themes().map { it.theme.title })
+    }
+
+    @Test fun handleReordersThemesOnScreen() {
+        showThreeThemes()
+        compose.onAllNodesWithContentDescription("Zum Verschieben ziehen", useUnmergedTree = true)[0].performTouchInput {
+            down(center)
+            repeat(40) { moveBy(Offset(0f, 4.dp.toPx())) }
+            up()
+        }
+        waitForOrder("B-Thema", "C-Thema", "A-Thema")
+    }
+
+    @Test fun longPressReordersThemesWithoutOpeningThem() {
+        var opened = false
+        showThreeThemes { opened = true }
+        compose.onNodeWithText("C-Thema").performTouchInput {
+            down(center)
+            advanceEventTime(1_000)
+            repeat(40) { moveBy(Offset(0f, -4.dp.toPx())) }
+            up()
+        }
+        waitForOrder("C-Thema", "A-Thema", "B-Thema")
+        assertFalse(opened)
     }
 
     @Test fun dragMovesItemAcrossSeveralRows() {
