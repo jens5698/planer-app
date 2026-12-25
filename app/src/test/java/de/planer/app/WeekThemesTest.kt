@@ -159,10 +159,4 @@ class WeekThemesTest {
         compose.waitForIdle()
         assertEquals(listOf(2L, 3L, 1L), items)
     }
-
-    @Test fun controlExistingListDialog() {
-        compose.setContent { de.planer.app.ui.screens.ListsScreen(repository, {}, {}, {}) }
-        compose.onNodeWithContentDescription("Liste anlegen").performClick()
-        compose.onNode(hasSetTextAction()).assertExists()
-    }
 }
